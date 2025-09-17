@@ -1,3 +1,6 @@
+module EnhancedBounty.Core
+import EnhancedBounty.Config.EnhancedBountyConfig
+
 // Add field to store config
 @addField(PlayerPuppet) public let enhancedBountyConfig: ref<EnhancedBountyConfig>;
 
@@ -5,7 +8,11 @@
 @wrapMethod(PlayerPuppet)
 protected cb func OnGameAttached() -> Bool {
   wrappedMethod();
-  this.enhancedBountyConfig = new EnhancedBountyConfig();
+  
+  // Only initialize if not already set
+  if !IsDefined(this.enhancedBountyConfig) {
+    this.enhancedBountyConfig = new EnhancedBountyConfig();
+  }
 }
 
 // Clean up on detach
@@ -21,7 +28,13 @@ public static func SetBountyFromID(bountyID: TweakDBID, target: wref<NPCPuppet>)
     
     // Get player and check if enhanced bounties are enabled
     let player: ref<PlayerPuppet> = GetPlayer(target.GetGame());
-    if !IsDefined(player) || !IsDefined(player.enhancedBountyConfig) || !player.enhancedBountyConfig.enableEnhancedBounties {
+    if !IsDefined(player) || !IsDefined(player.enhancedBountyConfig) {
+        return bounty;
+    }
+    
+    // Cache config reference for efficiency
+    let config: ref<EnhancedBountyConfig> = player.enhancedBountyConfig;
+    if !config.enableEnhancedBounties {
         return bounty;
     }
     
@@ -29,7 +42,7 @@ public static func SetBountyFromID(bountyID: TweakDBID, target: wref<NPCPuppet>)
     let targetLevel: Int32 = GetEnhancedBountyNPCLevel(target);
     let originalBounty: Int32 = bounty.m_moneyAmount;
     
-    if (player.enhancedBountyConfig.enableDebugLogging) {
+    if config.enableDebugLogging {
         LogChannel(n"DEBUG", "===============================================");
         LogChannel(n"DEBUG", s"BOUNTY CALCULATION START");
         LogChannel(n"DEBUG", s"Target Level: \(targetLevel) | Transgressions: \(numTransgressions) | Original Bounty: \(originalBounty) eddies");
@@ -42,11 +55,11 @@ public static func SetBountyFromID(bountyID: TweakDBID, target: wref<NPCPuppet>)
         let i: Int32 = 0;
         while i < numTransgressions {
             let transgressionID: TweakDBID = bounty.m_transgressions[i];
-            let baseBountyValue: Int32 = GetEnhancedTransgressionBounty(transgressionID, player.enhancedBountyConfig);
-            let scaledBountyValue: Int32 = ScaleEnhancedBountyByLevel(baseBountyValue, targetLevel, player.enhancedBountyConfig);
+            let baseBountyValue: Int32 = GetEnhancedTransgressionBounty(transgressionID, config);
+            let scaledBountyValue: Int32 = ScaleEnhancedBountyByLevel(baseBountyValue, targetLevel, config);
             let scalingPercent: Float = (Cast<Float>(scaledBountyValue) / Cast<Float>(baseBountyValue)) * 100.0;
             
-            if (player.enhancedBountyConfig.enableDebugLogging) {
+            if config.enableDebugLogging {
                 LogChannel(n"DEBUG", s"TRANSGRESSION [\(i+1)/\(numTransgressions)]: \(TDBID.ToStringDEBUG(transgressionID))");
                 LogChannel(n"DEBUG", s"  -> Base Value: \(baseBountyValue) eddies");
                 LogChannel(n"DEBUG", s"  -> Level \(targetLevel) Scaling: \(FloatToStringPrec(scalingPercent, 1))%");
@@ -58,13 +71,13 @@ public static func SetBountyFromID(bountyID: TweakDBID, target: wref<NPCPuppet>)
             i += 1;
         }
         
-        if (player.enhancedBountyConfig.enableDebugLogging) {
+        if config.enableDebugLogging {
             LogChannel(n"DEBUG", s"CALCULATION SUMMARY:");
             LogChannel(n"DEBUG", s"  Total Calculated Bounty: \(totalBounty) eddies");
             LogChannel(n"DEBUG", s"  Original Game Bounty: \(originalBounty) eddies");
         }
     } else {
-        if (player.enhancedBountyConfig.enableDebugLogging) {
+        if config.enableDebugLogging {
             LogChannel(n"DEBUG", "No transgressions found - using original bounty");
         }
     }
@@ -72,7 +85,7 @@ public static func SetBountyFromID(bountyID: TweakDBID, target: wref<NPCPuppet>)
     bounty.m_moneyAmount = Max(bounty.m_moneyAmount, totalBounty);
     NPCPuppet.SetBountyObject(target, bounty);
     
-    if (player.enhancedBountyConfig.enableDebugLogging) {
+    if config.enableDebugLogging {
         LogChannel(n"DEBUG", "===============================================");
         LogChannel(n"DEBUG", s"FINAL BOUNTY: \(bounty.m_moneyAmount) eddies");
         LogChannel(n"DEBUG", s"Change: \(bounty.m_moneyAmount - originalBounty) eddies (\(bounty.m_moneyAmount > originalBounty ? "INCREASED" : bounty.m_moneyAmount < originalBounty ? "DECREASED" : "NO CHANGE"))");

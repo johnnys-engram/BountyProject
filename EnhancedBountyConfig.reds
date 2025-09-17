@@ -1,5 +1,7 @@
+module EnhancedBounty.Config
+
 // Enhanced Bounty Mod Settings Configuration
-class EnhancedBountyConfig {
+public class EnhancedBountyConfig {
   // === GENERAL SETTINGS ===
   @runtimeProperty("ModSettings.mod", "Enhanced Bounties")
   @runtimeProperty("ModSettings.category", "General")
